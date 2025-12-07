@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arihant's Protocol</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --card-bg: #161b22;
+            --text-main: #c9d1d9;
+            --text-muted: #8b949e;
+            --accent: #58a6ff;     /* Blue for logic */
+            --highlight: #238636;  /* Green for active */
+            --default: #30363d;    /* Grey for default */
+            --font-family: 'Segoe UI', monospace, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-family);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+        }
+
+        /* --- Header --- */
+        header { text-align: center; margin-bottom: 25px; }
+        h1 { margin: 0; font-size: 2rem; letter-spacing: 1px; text-transform: uppercase; }
+        #date-display { color: var(--accent); margin-top: 5px; font-size: 1.1rem; }
+        #clock { font-size: 3rem; font-weight: bold; margin: 10px 0; letter-spacing: 2px; }
+
+        /* --- Status Card --- */
+        .status-card {
+            background-color: var(--card-bg);
+            padding: 40px 20px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid #30363d;
+            margin-bottom: 30px;
+            transition: border-color 0.3s;
+        }
+
+        .status-card.active-mode { border-color: var(--highlight); box-shadow: 0 0 15px rgba(35, 134, 54, 0.2); }
+        .status-card.default-mode { border-color: var(--text-muted); }
+
+        .label { text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1.5px; color: var(--text-muted); margin-bottom: 15px; display: block; }
+        
+        #current-task {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            line-height: 1.2;
+        }
+        
+        .active-text { color: var(--highlight); }
+        .default-text { color: var(--text-muted); font-style: italic; }
+
+        #time-remaining { font-size: 1rem; color: var(--text-main); font-family: monospace; }
+
+        /* --- List --- */
+        h2 { font-size: 1.2rem; border-bottom: 1px solid var(--default); padding-bottom: 10px; margin-bottom: 15px; }
+        
+        .schedule-list { list-style: none; padding: 0; }
+        
+        .schedule-item {
+            background-color: var(--card-bg);
+            margin-bottom: 8px;
+            padding: 12px 15px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 3px solid transparent;
+            opacity: 0.7;
+        }
+
+        .schedule-item.active {
+            border-left: 3px solid var(--highlight);
+            background-color: #1c2128;
+            opacity: 1;
+            transform: scale(1.02);
+        }
+
+        .time-range { color: var(--accent); font-weight: 600; font-size: 0.9rem; font-family: monospace; }
+        .task-name { font-size: 1rem; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <div id="date-display">Loading Date...</div>
+            <div id="clock">00:00:00</div>
+        </header>
+
+        <div class="status-card" id="main-card">
+            <span class="label">Current Activity</span>
+            <div id="current-task">Scanning...</div>
+            <div id="time-remaining"></div>
+        </div>
+
+        <h2>Today's Agenda</h2>
+        <ul class="schedule-list" id="schedule-list">
+            </ul>
+    </div>
+
+    <script>
+        // ==========================================
+        //  DATA: ARIHANT'S WEEKLY SCHEDULE
+        //  0=Sun, 1=Mon, ..., 6=Sat
+        // ==========================================
+        
+        const commonEvening = [
+            { start: '18:00', end: '19:00', task: 'Call' },
+            { start: '19:00', end: '21:00', task: 'Java' },
+            { start: '21:00', end: '22:00', task: 'Dinner + Ready for Sleep' }
+        ];
+
+        const monTueSchedule = [
+            { start: '08:00', end: '10:30', task: 'DBMS' },
+            { start: '10:30', end: '11:00', task: 'OS' },
+            { start: '14:00', end: '16:00', task: 'OS' }, // 2-4 PM
+            ...commonEvening
+        ];
+
+        const wedSchedule = [
+            { start: '13:00', end: '15:00', task: 'DBMS' }, // 1-3 PM
+            { start: '15:00', end: '17:00', task: 'OS' },   // 3-5 PM
+            ...commonEvening
+        ];
+
+        const thuSchedule = [
+            { start: '14:00', end: '15:30', task: 'DBMS' }, // 2-3:30 PM
+            { start: '15:30', end: '17:00', task: 'OS' },   // 3:30-5 PM
+            ...commonEvening
+        ];
+
+        const friSchedule = [
+            { start: '08:00', end: '10:30', task: 'DBMS Revision' },
+            { start: '10:30', end: '11:00', task: 'OS Revision' },
+            { start: '13:00', end: '14:00', task: 'OS Revision' }, // 1-2 PM
+            { start: '14:00', end: '15:00', task: 'OS' },          // 2-3 PM
+            ...commonEvening
+        ];
+
+        const weekendSchedule = [
+            { start: '08:00', end: '11:00', task: 'COA' },
+            { start: '11:00', end: '13:00', task: 'DM' }, // 11-1
+            { start: '14:00', end: '17:00', task: 'Record / Youtube / Edit' }, // 2-5
+            { start: '17:00', end: '18:00', task: 'DM' }, // 5-6
+            ...commonEvening
+        ];
+
+        const weeklySchedule = {
+            0: weekendSchedule, // Sunday
+            1: monTueSchedule,  // Monday
+            2: monTueSchedule,  // Tuesday
+            3: wedSchedule,     // Wednesday
+            4: thuSchedule,     // Thursday
+            5: friSchedule,     // Friday
+            6: weekendSchedule  // Saturday
+        };
+
+        // ==========================================
+        //  LOGIC
+        // ==========================================
+
+        let currentRenderedDay = -1; // To track if we need to redraw the list
+
+        function getMinutes(timeStr) {
+            const [h, m] = timeStr.split(':').map(Number);
+            return h * 60 + m;
+        }
+
+        function renderList(dayIndex) {
+            const listContainer = document.getElementById('schedule-list');
+            listContainer.innerHTML = ''; // Clear existing
+            
+            const daysTasks = weeklySchedule[dayIndex] || [];
+            
+            if (daysTasks.length === 0) {
+                listContainer.innerHTML = '<li class="schedule-item">No tasks scheduled today</li>';
+                return;
+            }
+
+            daysTasks.sort((a,b) => getMinutes(a.start) - getMinutes(b.start));
+
+            daysTasks.forEach((item, index) => {
+                const li = document.createElement('li');
+                li.className = 'schedule-item';
+                li.id = `task-${index}`;
+                li.innerHTML = `
+                    <span class="time-range">${item.start} - ${item.end}</span>
+                    <span class="task-name">${item.task}</span>
+                `;
+                listContainer.appendChild(li);
+            });
+        }
+
+        function updateSystem() {
+            const now = new Date();
+            const dayIndex = now.getDay(); // 0-6
+            
+            // Render list only if day changed
+            if (currentRenderedDay !== dayIndex) {
+                renderList(dayIndex);
+                currentRenderedDay = dayIndex;
+                
+                // Update Date Header
+                const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+                document.getElementById('date-display').textContent = now.toLocaleDateString('en-US', options);
+            }
+
+            // Update Clock
+            document.getElementById('clock').textContent = 
+                now.toLocaleTimeString('en-US', { hour12: false });
+
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+            const daysTasks = weeklySchedule[dayIndex];
+
+            // Reset UI for scanning
+            let activeTask = null;
+            document.querySelectorAll('.schedule-item').forEach(el => el.classList.remove('active'));
+            
+            // Check Schedule
+            daysTasks.forEach((item, index) => {
+                const startMins = getMinutes(item.start);
+                const endMins = getMinutes(item.end);
+
+                if (currentMinutes >= startMins && currentMinutes < endMins) {
+                    activeTask = item;
+                    
+                    // Highlight List Item
+                    const li = document.getElementById(`task-${index}`);
+                    if(li) li.classList.add('active');
+
+                    // Calculate remaining
+                    const diff = endMins - currentMinutes;
+                    const h = Math.floor(diff / 60);
+                    const m = diff % 60;
+                    
+                    // Update Main Card
+                    const taskEl = document.getElementById('current-task');
+                    taskEl.textContent = item.task;
+                    taskEl.className = 'active-text';
+                    
+                    document.getElementById('time-remaining').textContent = 
+                        `Ends in: ${h}h ${m}m`;
+                    
+                    document.getElementById('main-card').className = 'status-card active-mode';
+                }
+            });
+
+            // If No Active Task
+            if (!activeTask) {
+                const taskEl = document.getElementById('current-task');
+                taskEl.textContent = "Default";
+                taskEl.className = 'default-text';
+                document.getElementById('time-remaining').textContent = "Free Time";
+                document.getElementById('main-card').className = 'status-card default-mode';
+            }
+        }
+
+        setInterval(updateSystem, 1000);
+        updateSystem();
+    </script>
+</body>
+</html>
